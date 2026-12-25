@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Şaşkın · Oylama</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f4ef;--ink:#171c38;--card:#fff;--soft:#6a6f88;--on:#e4572e}
+@media(prefers-color-scheme:dark){:root{--bg:#10142a;--ink:#f3f1ea;--card:#1c2242;--soft:#a9aec8}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:28px 18px 40px}
+h1{font-size:26px;margin:0 0 4px}p{color:var(--soft);margin:0 0 18px}
+label.o{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:15px 16px;margin:10px 0;cursor:pointer;border:2px solid transparent}
+label.o:has(input:checked){border-color:var(--on)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--on);flex:none}
+input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:14px 16px;border-radius:14px;border:1px solid var(--soft);background:var(--card);color:inherit;margin:14px 0}
+button{width:100%;font:inherit;font-weight:700;padding:15px;border:0;border-radius:16px;background:var(--on);color:#fff}
+button:disabled{opacity:.45}#msg{min-height:1.5em;margin-top:14px;overflow-wrap:anywhere}
+</style>
+</head>
+<body><main>
+<h1 id="t">Oylama</h1><p id="s"></p>
+<form id="f"><div id="list"></div>
+<input type="text" id="name" maxlength="24" autocomplete="off">
+<button id="go" disabled></button></form>
+<p id="msg" role="status"></p>
+</main>
+<script>
+'use strict';
+const en = !/^tr/i.test(navigator.language || 'tr');
+const tr = (a, b) => en ? b : a;
+const $ = id => document.getElementById(id);
+document.documentElement.lang = en ? 'en' : 'tr';
+let poll = null;
+try {
+  const raw = location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+  poll = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), c => c.charCodeAt(0))));
+  if (!Array.isArray(poll.o) || poll.o.length < 2) poll = null;
+} catch (e) {}
+if (!poll) {
+  $('f').hidden = true;
+  $('s').textContent = tr('Bu oylama bağlantısı eksik ya da bozuk. Arkadaşından yeniden göndermesini iste.',
+    'This vote link is incomplete. Ask your friend to send it again.');
+} else {
+  $('t').textContent = String(poll.t || tr('Oylama', 'Vote')).slice(0, 80);
+  $('s').textContent = tr('Beğendiklerini seç, sonra cevabını sohbete gönder.', 'Pick what you like, then send your answer to the chat.');
+  $('name').placeholder = tr('Adın', 'Your name');
+  $('go').textContent = tr('Cevabımı gönder', 'Send my answer');
+  poll.o.slice(0, 9).forEach((o, i) => {
+    const l = document.createElement('label'), c = document.createElement('input'), s = document.createElement('span');
+    l.className = 'o'; c.type = 'checkbox'; c.value = i + 1; s.textContent = String(o).slice(0, 120);
+    l.append(c, s); $('list').append(l);
+  });
+  const picks = () => [...document.querySelectorAll('input:checked')].map(c => c.value);
+  $('list').onchange = () => { $('go').disabled = !picks().length; };
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('name').value.replace(/[\d:\r\n]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+    const text = (name ? name + ': ' : '') + picks().join(' ');
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      $('msg').textContent = tr('Kopyalandı. Sohbete yapıştır: ', 'Copied. Paste it into the chat: ') + text;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      $('msg').textContent = tr('Sohbete şunu yaz: ', 'Write this in the chat: ') + text;
+    }
+  };
+}
+</script>
+</body></html>
